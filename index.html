@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planning Poker by Veradis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E6EBEE; --ink:#1A2530; --muted:#5A6874; --felt:#2F6B5C; --felt-edge:#22503F; --rail:#8A5A3B;
+  --card:#FFFFFF; --back:#2B4C9A; --back-2:#3B62BE; --gold:#E2B23C; --line:#C5CED4; --danger:#B4452F; --me:#2B4C9A;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#141B21; --ink:#E8EDF0; --muted:#97A5B0; --felt:#24564A; --felt-edge:#173A31; --rail:#5E3E29;
+    --card:#F4F6F7; --gold:#E9BE52; --line:#2C3740; --danger:#E07A63; --me:#E9BE52;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141B21; --ink:#E8EDF0; --muted:#97A5B0; --felt:#24564A; --felt-edge:#173A31; --rail:#5E3E29;
+  --card:#F4F6F7; --gold:#E9BE52; --line:#2C3740; --danger:#E07A63; --me:#E9BE52;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:920px;margin:0 auto;padding:14px 14px 20px;display:flex;flex-direction:column;gap:10px}
+
+header{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+h1{font-size:1.45rem;font-weight:800;letter-spacing:-.02em;margin:0}
+.by{font-weight:400;color:var(--muted)}
+.who{color:var(--muted);font-size:.9rem;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.link{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.link:hover{color:var(--ink)}
+
+/* ---- table ---- */
+.room{position:relative;width:min(100%, calc(64vh * 16 / 9));aspect-ratio:16/9;margin:0 auto}
+.table{position:absolute;inset:23% 19%;border-radius:999px;
+  background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--felt) 85%,white) 0%,var(--felt) 55%,var(--felt-edge) 100%);
+  box-shadow:0 0 0 9px var(--rail),0 0 0 11px color-mix(in srgb,var(--rail) 60%,black),0 16px 36px -12px rgba(0,0,0,.45);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#F3F6F4;text-align:center;padding:6px 10%}
+.status{font-size:1rem;opacity:.92}
+
+.summary{display:flex;align-items:center;gap:16px}
+.ring-box{position:relative;width:76px;height:76px;flex:none}
+.ring{width:100%;height:100%}
+.ring circle{fill:none;stroke-width:9}
+.ring .track{stroke:rgba(255,255,255,.18)}
+.ring .fill{stroke:var(--gold);stroke-linecap:round;transition:stroke-dashoffset .7s cubic-bezier(.3,.7,.3,1)}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ring-num{font-size:1.55rem;font-weight:800;letter-spacing:-.03em}
+.ring-unit{font-size:.62rem;opacity:.8;margin-top:2px}
+.bars{--barmax:46px;display:flex;align-items:flex-end;gap:7px;height:76px}
+.bar{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px;width:24px}
+.bar .count{font-size:.72rem;opacity:.85}
+.bar .col{width:100%;height:calc(var(--h,1) * var(--barmax));border-radius:5px 5px 2px 2px;background:color-mix(in srgb,var(--gold) 55%,white);transition:height .5s cubic-bezier(.3,.7,.3,1)}
+.bar.top .col{background:var(--gold)}
+.bar .val{font-weight:800;font-size:.85rem}
+.verdict{font-size:.85rem;opacity:.92}
+
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.btn{border:0;border-radius:10px;padding:.5em 1.05em;font-weight:600;font-size:.95rem;background:var(--gold);color:#2A1F05;min-height:40px}
+.btn.ghost{background:transparent;color:#F3F6F4;box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---- seats ---- */
+.seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;width:92px}
+.seat .name{font-size:.82rem;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat.me .name{color:var(--me)}
+.seat .kick{position:absolute;top:-6px;right:14px;border:0;background:var(--danger);color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;line-height:20px;padding:0;opacity:0;transition:opacity .15s}
+.seat:hover .kick,.seat .kick:focus-visible{opacity:1}
+.mini{width:40px;aspect-ratio:2/3;perspective:600px}
+.mini .inner{position:relative;width:100%;height:100%;transition:transform .5s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
+.mini.up .inner{transform:rotateY(180deg)}
+.mini .face,.mini .back{position:absolute;inset:0;border-radius:5px;backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.mini .back{background:repeating-linear-gradient(45deg,var(--back) 0 4px,var(--back-2) 4px 8px);box-shadow:inset 0 0 0 2px #fff,0 2px 5px rgba(0,0,0,.25)}
+.mini .face{transform:rotateY(180deg);background:var(--card);color:#1A2530;font-weight:800;font-size:1.1rem;box-shadow:0 2px 5px rgba(0,0,0,.25)}
+.mini.empty .inner{border:2px dashed color-mix(in srgb,var(--ink) 55%,transparent);background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:5px}
+.mini.empty .back,.mini.empty .face{display:none}
+
+/* ---- hand ---- */
+.hint{color:var(--muted);font-size:.95rem;margin:10px 0 0;text-align:center;min-height:1.4em}
+.hand{display:grid;grid-template-columns:repeat(9,minmax(0,64px));justify-content:center;gap:8px;padding-top:10px}
+.pick{width:100%;aspect-ratio:2/3;border:0;border-radius:9px;background:var(--card);color:#1A2530;font-weight:800;font-size:1.5rem;
+  box-shadow:0 0 0 1px var(--line),0 3px 8px rgba(0,0,0,.12);transition:transform .15s ease,box-shadow .15s ease;padding:0}
+.pick:hover:not(:disabled){transform:translateY(-4px)}
+.pick[aria-pressed="true"]{transform:translateY(-10px);box-shadow:0 0 0 3px var(--gold),0 10px 18px rgba(0,0,0,.2)}
+.pick:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---- overlays ---- */
+.overlay{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(360px,100%);box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.panel h2{margin:0 0 6px;font-size:1.3rem}
+.panel p{margin:0 0 14px;color:var(--muted)}
+.panel input{width:100%;font:inherit;font-size:1.05rem;padding:.6em .8em;border-radius:10px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,white);color:var(--ink);margin-bottom:12px}
+.panel .btn{width:100%;font-size:1.05rem}
+.err{color:var(--danger);font-size:.9rem;min-height:1.2em;margin-top:8px}
+.seat.voted .mini{animation:drop .35s cubic-bezier(.3,.7,.3,1)}
+@keyframes drop{from{transform:translateY(-10px) scale(.9);opacity:.3}to{transform:none;opacity:1}}
+.btn.glow{animation:glow 1.4s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 70%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
+[hidden]{display:none!important}
+
+/* ---- mobile ---- */
+@media (max-width:640px){
+  h1{font-size:1.2rem}
+  .room{aspect-ratio:4/5;width:100%}
+  .table{inset:21% 22%;padding:6px 4%;gap:8px;box-shadow:0 0 0 7px var(--rail),0 0 0 9px color-mix(in srgb,var(--rail) 60%,black),0 12px 28px -10px rgba(0,0,0,.45)}
+  .summary{flex-direction:column;gap:6px}
+  .ring-box{width:54px;height:54px}
+  .ring-num{font-size:1.15rem!important}
+  .ring-unit{font-size:.55rem}
+  .bars{--barmax:22px;height:50px;gap:4px}
+  .bar{width:18px}
+  .bar .val{font-size:.75rem}
+  .bar .count{font-size:.62rem}
+  .status{font-size:.9rem}
+  .verdict{font-size:.78rem}
+  .btn{font-size:.78rem;padding:.35em .7em;min-height:34px}
+  .actions{gap:6px}
+  .seat{width:72px}
+  .seat .name{font-size:.74rem}
+  .mini{width:32px}
+  .mini .face{font-size:.95rem}
+  .hand{grid-template-columns:repeat(5,minmax(0,52px));gap:10px 8px}
+  .pick{font-size:1.3rem}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Planning Poker <span class="by">by Veradis</span></h1>
+    <div class="who" id="who" hidden>
+      <span id="whoName"></span>
+      <button class="link" id="copyBtn">Copy invite link</button>
+      <button class="link" id="renameBtn">Change name</button>
+      <button class="link" id="leaveBtn">Leave table</button>
+    </div>
+  </header>
+
+  <div class="room" id="room">
+    <div class="table">
+      <div class="status" id="status">Connecting…</div>
+      <div class="summary" id="summary" hidden>
+        <div class="ring-box">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="track" cx="60" cy="60" r="50"/>
+            <circle class="fill" id="ringFill" cx="60" cy="60" r="50" transform="rotate(-90 60 60)"/>
+          </svg>
+          <div class="ring-center"><div class="ring-num" id="ringNum">–</div><div class="ring-unit">average</div></div>
+        </div>
+        <div class="bars" id="bars"></div>
+      </div>
+      <div class="verdict" id="verdict" hidden></div>
+      <div class="actions">
+        <button class="btn" id="toggleBtn" disabled>Reveal cards</button>
+        <button class="btn ghost" id="newBtn" disabled>New round</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="hint" id="hint">Pick a card to estimate complexity.</p>
+  <div class="hand" id="hand" role="group" aria-label="Your estimate"></div>
+</div>
+
+<div class="overlay" id="joinOverlay" hidden>
+  <form class="panel" id="joinForm">
+    <h2 id="joinTitle">Take a seat</h2>
+    <p>Enter the name your team will see on your card.</p>
+    <input id="nameInput" maxlength="24" autocomplete="nickname" placeholder="Your name" required>
+    <button class="btn" type="submit" id="joinBtn">Join the table</button>
+    <div class="err" id="joinErr"></div>
+  </form>
+</div>
+
+<div class="overlay" id="noDb" hidden>
+  <div class="panel">
+    <h2 id="noDbTitle">Almost ready</h2>
+    <p id="noDbMsg">The database isn't connected yet. Add the Supabase settings in Vercel and redeploy.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  const DECK = ["1","2","3","5","8","13","21","34","?"];
+  const FIB = [1,2,3,5,8,13,21,34];
+  const CIRC = 2*Math.PI*50;
+  const $ = id => document.getElementById(id);
+
+  let db=null, me=null, players=[], state={revealed:false, roundId:"r0"}, canWrite=true, isOwner=false, joined=false;
+  let writeChain = Promise.resolve();
+  let lastVoted = new Set();
+  $("ringFill").style.strokeDasharray = CIRC;
+  $("ringFill").style.strokeDashoffset = CIRC;
+
+  const hand = $("hand");
+  DECK.forEach(v=>{
+    const b=document.createElement("button");
+    b.className="pick"; b.textContent=v; b.dataset.v=v; b.setAttribute("aria-pressed","false");
+    b.setAttribute("aria-label", v==="?" ? "Not sure" : v+" points");
+    b.addEventListener("click",()=>vote(v));
+    hand.appendChild(b);
+  });
+
+  const voteOf = p => p.vote && p.vote.roundId===state.roundId ? p.vote.value : null;
+  const myDoc = () => players.find(p=>p.id===me);
+  const myVote = () => { const d=myDoc(); return d ? voteOf(d) : null; };
+
+  function queueWrite(fn){
+    writeChain = writeChain.then(fn).catch(e=>{
+      if(e && e.code==="invalid_argument"){ canWrite=false; render(); }
+      console.warn(e);
+    });
+    return writeChain;
+  }
+  function vote(v){
+    if(!joined || !canWrite) return;
+    const next = myVote()===v ? null : v;
+    queueWrite(()=>db.doc("players/"+me).update({vote: next===null ? null : {value:next, roundId:state.roundId}}));
+  }
+
+  $("toggleBtn").addEventListener("click",()=>{
+    db.doc("table/state").set({revealed:!state.revealed, roundId:state.roundId}).catch(console.warn);
+  });
+  $("newBtn").addEventListener("click",()=>{
+    const roundId = "r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    db.doc("table/state").set({revealed:false, roundId}).catch(console.warn);
+  });
+  $("leaveBtn").addEventListener("click",()=>{
+    queueWrite(()=>db.doc("players/"+me).delete()).then(()=>openJoin(false));
+  });
+  $("renameBtn").addEventListener("click",()=>openJoin(true));
+
+  function openJoin(rename){
+    $("joinTitle").textContent = rename ? "Change your name" : "Take a seat";
+    $("joinBtn").textContent = rename ? "Save name" : "Join the table";
+    let saved=""; try{ saved=localStorage.getItem("pp-name")||""; }catch(e){}
+    const existing=myDoc();
+    $("nameInput").value = existing ? existing.name : saved;
+    $("joinErr").textContent="";
+    $("joinOverlay").hidden=false;
+    setTimeout(()=>$("nameInput").focus(),30);
+  }
+  $("joinForm").addEventListener("submit",e=>{
+    e.preventDefault();
+    const name=$("nameInput").value.trim().slice(0,24);
+    if(!name){ $("joinErr").textContent="Enter a name to join."; return; }
+    try{ localStorage.setItem("pp-name",name); }catch(e){}
+    const existing=myDoc();
+    $("joinBtn").disabled=true;
+    (existing ? db.doc("players/"+me).update({name}) : db.doc("players/"+me).set({name, joinedAt:Date.now(), vote:null}))
+      .then(()=>{ $("joinOverlay").hidden=true; })
+      .catch(err=>{
+        $("joinErr").textContent = "Couldn't save your seat. Check your connection and try again.";
+      })
+      .finally(()=>{ $("joinBtn").disabled=false; });
+  });
+
+  function render(){
+    joined = !!myDoc();
+    $("who").hidden = !joined;
+    if(joined) $("whoName").textContent = "Playing as "+myDoc().name;
+
+    const sorted=[...players].sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
+    const myIdx=sorted.findIndex(p=>p.id===me);
+    const ordered = myIdx>=0 ? sorted.slice(myIdx).concat(sorted.slice(0,myIdx)) : sorted;
+
+    const prevVoted=new Set(lastVoted);
+    const room=$("room");
+    room.querySelectorAll(".seat").forEach(n=>n.remove());
+    const n=ordered.length;
+    const pos=seatPositions(n, room.clientWidth||16, room.clientHeight||9);
+    ordered.forEach((p,i)=>{
+      const [x,y] = pos[i];
+      const v = voteOf(p);
+      const seat=document.createElement("div");
+      seat.className="seat"+(p.id===me?" me":"");
+      seat.style.left=x+"%"; seat.style.top=y+"%";
+      const mini=document.createElement("div");
+      mini.className="mini"+(v===null?" empty":"")+(state.revealed && v!==null?" up":"");
+      mini.innerHTML='<div class="inner"><div class="back"></div><div class="face"></div></div>';
+      mini.querySelector(".face").textContent = state.revealed && v!==null ? v : "";
+      const nm=document.createElement("div"); nm.className="name";
+      nm.textContent=(p.name||"Someone")+(p.id===me?" (you)":"");
+      seat.append(mini,nm);
+      if(v!==null && !state.revealed && !prevVoted.has(p.id)) seat.classList.add("voted");
+      seat.setAttribute("aria-label",(p.name||"Someone")+": "+(v===null?"no vote yet":state.revealed?v:"voted"));
+      if(isOwner && p.id!==me){
+        const k=document.createElement("button"); k.className="kick"; k.textContent="×";
+        k.title="Remove "+(p.name||"player"); k.setAttribute("aria-label","Remove "+(p.name||"player"));
+        k.addEventListener("click",()=>db.doc("players/"+p.id).delete().catch(console.warn));
+        seat.appendChild(k);
+      }
+      room.appendChild(seat);
+    });
+
+    const mine=myVote();
+    hand.querySelectorAll(".pick").forEach(b=>{
+      b.setAttribute("aria-pressed", String(b.dataset.v===mine));
+      b.disabled = !joined || !canWrite;
+    });
+
+    const votes = players.map(voteOf).filter(v=>v!==null);
+    const nums = votes.filter(v=>v!=="?").map(Number);
+    $("toggleBtn").disabled = $("newBtn").disabled = !canWrite || !joined;
+    $("toggleBtn").textContent = state.revealed ? "Hide cards" : "Reveal cards";
+
+    // hint guides the next step
+    $("hint").textContent = joined ? "" : "Join the table to vote.";
+    $("hint").hidden = joined;
+
+    const show = state.revealed && votes.length>0;
+    $("toggleBtn").classList.toggle("glow", !state.revealed && n>0 && votes.length===n);
+    lastVoted = new Set(players.filter(p=>voteOf(p)!==null).map(p=>p.id));
+    $("summary").hidden = !show;
+    $("verdict").hidden = !show;
+    if(show){
+      $("status").hidden = true;
+      renderResults(votes, nums);
+    } else {
+      $("status").hidden = false;
+      $("status").textContent = state.revealed ? "Nobody voted" : (!n ? "Waiting for players" : "");
+      $("status").hidden = !$("status").textContent;
+      $("ringFill").style.strokeDashoffset = CIRC;
+    }
+  }
+
+  // Spread seats evenly by distance around the oval (not by angle), starting at the bottom.
+  function seatPositions(n, W, H){
+    const rx=.44*W, ry=.41*H, S=720, pts=[], len=[0];
+    for(let k=0;k<=S;k++){ const t=Math.PI/2+k/S*Math.PI*2; pts.push([rx*Math.cos(t), ry*Math.sin(t)]); }
+    for(let k=1;k<=S;k++){ len.push(len[k-1]+Math.hypot(pts[k][0]-pts[k-1][0], pts[k][1]-pts[k-1][1])); }
+    const L=len[S], out=[]; let k=0;
+    for(let i=0;i<n;i++){
+      const target=i/n*L; while(k<S && len[k+1]<target) k++;
+      const [px,py]=pts[k];
+      out.push([50+px/W*100, 50+py/H*100]);
+    }
+    return out;
+  }
+  let rT; window.addEventListener("resize",()=>{ clearTimeout(rT); rT=setTimeout(render,120); });
+
+  function renderResults(votes, nums){
+    const counts={}; votes.forEach(v=>counts[v]=(counts[v]||0)+1);
+    const max=Math.max(...Object.values(counts));
+    const bars=$("bars"); bars.innerHTML="";
+    DECK.filter(v=>counts[v]).forEach(v=>{
+      const b=document.createElement("div");
+      b.className="bar"+(counts[v]===max?" top":"");
+      b.setAttribute("aria-label",counts[v]+" voted "+v);
+      b.innerHTML='<div class="count"></div><div class="col"></div><div class="val"></div>';
+      b.querySelector(".count").textContent=counts[v];
+      b.querySelector(".val").textContent=v;
+      b.querySelector(".col").style.setProperty("--h", Math.max(.15, counts[v]/max));
+      bars.appendChild(b);
+    });
+    const agreement = max/votes.length;
+    $("ringFill").style.strokeDashoffset = CIRC*(1-agreement);
+    let text = agreement===1 && votes.length>1 ? "Full agreement" : Math.round(agreement*100)+"% agreement";
+    if(nums.length){
+      const avg=nums.reduce((a,b)=>a+b,0)/nums.length;
+      let near=FIB[0]; FIB.forEach(f=>{ if(Math.abs(f-avg)<=Math.abs(near-avg)) near=f; });
+      $("ringNum").textContent=(Math.round(avg*10)/10).toString();
+      text += ", closest card "+near;
+    } else { $("ringNum").textContent="–"; }
+    $("verdict").textContent = text;
+  }
+
+  // ---------- Supabase data layer ----------
+  let sb=null, ROOM=null;
+  function getRoom(){
+    const q=new URLSearchParams(location.search).get("room");
+    if(q && /^[a-z0-9-]{4,40}$/i.test(q)) return q;
+    const id=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>"abcdefghjkmnpqrstuvwxyz23456789"[b%31]).join("");
+    history.replaceState(null,"","?room="+id);
+    return id;
+  }
+  function clientId(){
+    let id=null; try{ id=localStorage.getItem("pp-id"); }catch(e){}
+    if(!id){ id=crypto.randomUUID(); try{ localStorage.setItem("pp-id",id); }catch(e){} }
+    return id;
+  }
+  const playerRow = r => ({id:r.id, name:r.name, joinedAt:r.joined_at, vote: r.vote ? {value:r.vote, roundId:r.vote_round} : null});
+
+  // Small adapter so the UI code above keeps the same calls.
+  function makeDb(){
+    return {
+      doc(path){
+        const [coll,id]=path.split("/");
+        if(coll==="players") return {
+          set:(d)=>q(sb.from("players").upsert({room:ROOM,id,name:d.name,joined_at:d.joinedAt||Date.now(),vote:null,vote_round:null})),
+          update:(d)=>{
+            const u={};
+            if("name" in d) u.name=d.name;
+            if("vote" in d){ u.vote=d.vote?d.vote.value:null; u.vote_round=d.vote?d.vote.roundId:null; }
+            return q(sb.from("players").update(u).eq("room",ROOM).eq("id",id));
+          },
+          delete:()=>q(sb.from("players").delete().eq("room",ROOM).eq("id",id)),
+        };
+        return { set:(d)=>q(sb.from("rooms").upsert({id:ROOM,revealed:!!d.revealed,round_id:d.roundId})) };
+      }
+    };
+  }
+  async function q(p){ const {error}=await p; if(error) throw error; }
+
+  async function loadPlayers(){
+    const {data,error}=await sb.from("players").select("*").eq("room",ROOM);
+    if(error){ console.warn(error); return; }
+    players=data.map(playerRow); render();
+  }
+  async function loadRoom(){
+    const {data,error}=await sb.from("rooms").select("*").eq("id",ROOM).maybeSingle();
+    if(error){ console.warn(error); return; }
+    if(data) state={revealed:!!data.revealed, roundId:data.round_id||"r0"};
+    render();
+  }
+  let reloadT;
+  const reloadSoon = fn => { clearTimeout(reloadT); reloadT=setTimeout(fn,80); };
+
+  async function boot(){
+    let cfg=null;
+    try{ cfg=await (await fetch("/api/config",{cache:"no-store"})).json(); }catch(e){}
+    if(!cfg || !cfg.url || !cfg.key || !window.supabase){ showNoDb(); return; }
+    sb=window.supabase.createClient(cfg.url, cfg.key, {auth:{persistSession:false}});
+    ROOM=getRoom(); me=clientId(); db=makeDb(); isOwner=true;
+
+    sb.channel("room-"+ROOM)
+      .on("postgres_changes",{event:"*",schema:"public",table:"players"},payload=>{
+        const r=payload.new&&payload.new.room || payload.old&&payload.old.room;
+        if(r===ROOM) reloadSoon(loadPlayers);
+      })
+      .on("postgres_changes",{event:"*",schema:"public",table:"rooms",filter:"id=eq."+ROOM},()=>loadRoom())
+      .subscribe(status=>{ if(status==="SUBSCRIBED"){ loadPlayers(); loadRoom(); } });
+
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ loadPlayers(); loadRoom(); } });
+    await Promise.all([loadRoom(), loadPlayers()]);
+    if(!myDoc()) openJoin(false);
+  }
+
+  $("copyBtn").addEventListener("click",async()=>{
+    try{ await navigator.clipboard.writeText(location.href); $("copyBtn").textContent="Link copied"; }
+    catch(e){ $("copyBtn").textContent="Copy the address bar"; }
+    setTimeout(()=>$("copyBtn").textContent="Copy invite link",1800);
+  });
+
+  function showNoDb(msg){ if(msg) $("noDbMsg").textContent=msg; $("noDb").hidden=false; $("status").textContent="Offline"; }
+
+  render();
+  boot().catch(e=>{ console.warn(e); showNoDb(); });
+})();
+</script>
+</body>
+</html>
